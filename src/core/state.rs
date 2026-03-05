@@ -40,18 +40,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 150.0,
                 pitch_env_decay: 0.05,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 2000.0,
                 resonance: 0.0,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.001,
                 decay: 0.2,
                 sustain: 0.0,
                 release: 0.1,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.9 },
+            ModuleConfig::Gain {
+                level: 0.9,
+                bypass: false,
+            },
         ];
 
         // Channel 2 (Inst 1): Hihat
@@ -63,18 +69,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 10000.0,
                 resonance: 0.0,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.001,
                 decay: 0.05,
                 sustain: 0.0,
                 release: 0.05,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.6 },
+            ModuleConfig::Gain {
+                level: 0.6,
+                bypass: false,
+            },
         ];
 
         // Channel 3 (Inst 2): Snare
@@ -86,18 +98,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 3000.0,
                 resonance: 0.2,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.001,
                 decay: 0.15,
                 sustain: 0.0,
                 release: 0.1,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.7 },
+            ModuleConfig::Gain {
+                level: 0.7,
+                bypass: false,
+            },
         ];
 
         // Channel 4 (Inst 3): Bass
@@ -109,18 +127,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 400.0,
                 resonance: 0.4,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.01,
                 decay: 0.2,
                 sustain: 0.6,
                 release: 0.2,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.6 },
+            ModuleConfig::Gain {
+                level: 0.6,
+                bypass: false,
+            },
         ];
 
         // Channel 5 (Inst 4): Lead
@@ -132,18 +156,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 3000.0,
                 resonance: 0.2,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.02,
                 decay: 0.1,
                 sustain: 0.8,
                 release: 0.3,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.5 },
+            ModuleConfig::Gain {
+                level: 0.5,
+                bypass: false,
+            },
         ];
 
         // Channel 6 (Inst 5): Pluck
@@ -155,18 +185,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 2000.0,
                 resonance: 0.0,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.001,
                 decay: 0.3,
                 sustain: 0.0,
                 release: 0.3,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.6 },
+            ModuleConfig::Gain {
+                level: 0.6,
+                bypass: false,
+            },
         ];
 
         // Channel 7 (Inst 6): Pad
@@ -178,18 +214,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 800.0,
                 resonance: 0.1,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.5,
                 decay: 0.5,
                 sustain: 0.7,
                 release: 1.0,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.4 },
+            ModuleConfig::Gain {
+                level: 0.4,
+                bypass: false,
+            },
         ];
 
         // Channel 8 (Inst 7): Acid
@@ -201,18 +243,24 @@ impl SharedState {
                 detune: 0.0,
                 pitch_env_amount: 0.0,
                 pitch_env_decay: 0.1,
+                bypass: false,
             },
             ModuleConfig::Filter {
                 cutoff: 600.0,
                 resonance: 0.8,
+                bypass: false,
             },
             ModuleConfig::Adsr {
                 attack: 0.01,
                 decay: 0.2,
                 sustain: 0.2,
                 release: 0.1,
+                bypass: false,
             },
-            ModuleConfig::Gain { level: 0.5 },
+            ModuleConfig::Gain {
+                level: 0.5,
+                bypass: false,
+            },
         ];
 
         let instruments_array: [Instrument; NUM_INSTRUMENTS] =

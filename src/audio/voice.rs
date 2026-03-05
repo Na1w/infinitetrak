@@ -1,12 +1,14 @@
 use infinitedsp_core::core::audio_param::AudioParam;
 use infinitedsp_core::core::channels::Mono;
-use infinitedsp_core::core::dsp_chain::DspChain;
 use infinitedsp_core::core::frame_processor::FrameProcessor;
 use infinitedsp_core::core::parameter::Parameter;
+use infinitedsp_core::core::static_dsp_chain::StaticDspChain;
 use infinitedsp_core::effects::filter::ladder_filter::LadderFilter;
+use infinitedsp_core::effects::utility::bypass::Bypass;
 use infinitedsp_core::effects::utility::dc_source::DcSource;
 use infinitedsp_core::effects::utility::gain::Gain;
 use infinitedsp_core::synthesis::envelope::{Adsr, Trigger};
+use infinitedsp_core::synthesis::lfo::{Lfo, LfoWaveform};
 use infinitedsp_core::synthesis::oscillator::{Oscillator, Waveform};
 
 use crate::core::{Instrument, ModuleConfig, WaveformType};
@@ -14,6 +16,7 @@ use crate::core::{Instrument, ModuleConfig, WaveformType};
 struct RuntimeModule {
     processor: Box<dyn FrameProcessor<Mono> + Send>,
     params: Vec<Parameter>,
+    bypass_param: Parameter,
     config_type: ModuleConfig,
 }
 
@@ -48,6 +51,7 @@ impl SynthVoice {
                     detune: _,
                     pitch_env_amount,
                     pitch_env_decay,
+                    bypass,
                 } => {
                     let wave = match waveform {
                         WaveformType::Sine => Waveform::Sine,
@@ -57,7 +61,9 @@ impl SynthVoice {
                         WaveformType::Noise => Waveform::WhiteNoise,
                     };
 
-                    let mut osc = if *pitch_env_amount > 0.0 {
+                    let bypass_param = Parameter::new(if *bypass { 0.0 } else { 1.0 });
+
+                    let processor: Box<dyn FrameProcessor<Mono> + Send> = if *pitch_env_amount > 0.0 {
                         let p_pe_amount = Parameter::new(*pitch_env_amount);
                         let p_pe_decay = Parameter::new(*pitch_env_decay);
 
@@ -74,37 +80,44 @@ impl SynthVoice {
 
                         let pe_gain = Gain::new(AudioParam::Linked(p_pe_amount.clone()));
 
-                        let env_chain = DspChain::new(pe_env, self.sample_rate).and(pe_gain);
+                        let env_chain = StaticDspChain::new(pe_env, self.sample_rate).and(pe_gain);
 
-                        let freq_mod =
-                            DspChain::new(base_pitch, self.sample_rate).and_mix(1.0, env_chain);
+                        let freq_mod = StaticDspChain::new(base_pitch, self.sample_rate)
+                            .and_mix(1.0, env_chain);
 
-                        let osc = Oscillator::new(AudioParam::Dynamic(Box::new(freq_mod)), wave);
+                        let mut osc = Oscillator::new(AudioParam::Dynamic(Box::new(freq_mod)), wave);
+                        osc.set_sample_rate(self.sample_rate);
 
-                        let mut osc_box = Box::new(osc);
-                        osc_box.set_sample_rate(self.sample_rate);
-
+                        let bypassed_osc = Bypass::new(osc, !*bypass);
+                        
                         self.modules.push(RuntimeModule {
-                            processor: osc_box,
+                            processor: Box::new(bypassed_osc),
                             params: vec![p_pe_amount, p_pe_decay],
+                            bypass_param,
                             config_type: config.clone(),
                         });
                         continue;
                     } else {
-                        Oscillator::new(AudioParam::Linked(self.pitch.clone()), wave)
+                        let mut osc = Oscillator::new(AudioParam::Linked(self.pitch.clone()), wave);
+                        osc.set_sample_rate(self.sample_rate);
+                        Box::new(Bypass::new(osc, !*bypass))
                     };
 
-                    osc.set_sample_rate(self.sample_rate);
-
                     self.modules.push(RuntimeModule {
-                        processor: Box::new(osc),
+                        processor,
                         params: vec![],
+                        bypass_param,
                         config_type: config.clone(),
                     });
                 }
-                ModuleConfig::Filter { cutoff, resonance } => {
+                ModuleConfig::Filter {
+                    cutoff,
+                    resonance,
+                    bypass,
+                } => {
                     let p_cutoff = Parameter::new(*cutoff);
                     let p_res = Parameter::new(*resonance);
+                    let bypass_param = Parameter::new(if *bypass { 0.0 } else { 1.0 });
 
                     let mut filter = LadderFilter::new(
                         AudioParam::Linked(p_cutoff.clone()),
@@ -112,9 +125,12 @@ impl SynthVoice {
                     );
                     filter.set_sample_rate(self.sample_rate);
 
+                    let bypassed_filter = Bypass::new(filter, !*bypass);
+
                     self.modules.push(RuntimeModule {
-                        processor: Box::new(filter),
+                        processor: Box::new(bypassed_filter),
                         params: vec![p_cutoff, p_res],
+                        bypass_param,
                         config_type: config.clone(),
                     });
                 }
@@ -123,11 +139,13 @@ impl SynthVoice {
                     decay,
                     sustain,
                     release,
+                    bypass,
                 } => {
                     let p_a = Parameter::new(*attack);
                     let p_d = Parameter::new(*decay);
                     let p_s = Parameter::new(*sustain);
                     let p_r = Parameter::new(*release);
+                    let bypass_param = Parameter::new(if *bypass { 0.0 } else { 1.0 });
 
                     let env = Adsr::new(
                         AudioParam::Linked(self.gate.clone()),
@@ -141,26 +159,63 @@ impl SynthVoice {
                     let mut vca = Gain::new(AudioParam::Dynamic(Box::new(env)));
                     FrameProcessor::<Mono>::set_sample_rate(&mut vca, self.sample_rate);
 
+                    let bypassed_vca = Bypass::new(vca, !*bypass);
+
                     self.modules.push(RuntimeModule {
-                        processor: Box::new(vca),
+                        processor: Box::new(bypassed_vca),
                         params: vec![p_a, p_d, p_s, p_r],
+                        bypass_param,
                         config_type: config.clone(),
                     });
                 }
-                ModuleConfig::Gain { level } => {
+                ModuleConfig::Gain { level, bypass } => {
                     let p_level = Parameter::new(*level);
+                    let bypass_param = Parameter::new(if *bypass { 0.0 } else { 1.0 });
+
                     let mut gain = Gain::new(AudioParam::Linked(p_level.clone()));
                     FrameProcessor::<Mono>::set_sample_rate(&mut gain, self.sample_rate);
 
+                    let bypassed_gain = Bypass::new(gain, !*bypass);
+
                     self.modules.push(RuntimeModule {
-                        processor: Box::new(gain),
+                        processor: Box::new(bypassed_gain),
                         params: vec![p_level],
+                        bypass_param,
+                        config_type: config.clone(),
+                    });
+                }
+                ModuleConfig::Lfo {
+                    waveform,
+                    frequency,
+                    unipolar,
+                    bypass,
+                } => {
+                    let wave = match waveform {
+                        WaveformType::Sine => LfoWaveform::Sine,
+                        WaveformType::Square => LfoWaveform::Square,
+                        WaveformType::Saw => LfoWaveform::Saw,
+                        WaveformType::Triangle => LfoWaveform::Triangle,
+                        WaveformType::Noise => LfoWaveform::SampleAndHold,
+                    };
+
+                    let p_freq = Parameter::new(*frequency);
+                    let bypass_param = Parameter::new(if *bypass { 0.0 } else { 1.0 });
+
+                    let mut lfo = Lfo::new(AudioParam::Linked(p_freq.clone()), wave);
+                    lfo.set_sample_rate(self.sample_rate);
+                    lfo.set_unipolar(*unipolar);
+
+                    self.modules.push(RuntimeModule {
+                        processor: Box::new(Bypass::new(lfo, !*bypass)),
+                        params: vec![p_freq],
+                        bypass_param,
                         config_type: config.clone(),
                     });
                 }
             }
         }
     }
+
 
     pub fn update_params(&mut self, freq: f32, instrument: Option<&Instrument>) {
         self.pitch.set(freq);
@@ -175,17 +230,42 @@ impl SynthVoice {
                             ModuleConfig::Oscillator {
                                 waveform: w1,
                                 pitch_env_amount: a1,
+                                bypass: b1,
                                 ..
                             },
                             ModuleConfig::Oscillator {
                                 waveform: w2,
                                 pitch_env_amount: a2,
+                                bypass: b2,
                                 ..
                             },
-                        ) => w1 != w2 || (*a1 > 0.0) != (*a2 > 0.0),
-                        (ModuleConfig::Filter { .. }, ModuleConfig::Filter { .. }) => false,
-                        (ModuleConfig::Adsr { .. }, ModuleConfig::Adsr { .. }) => false,
-                        (ModuleConfig::Gain { .. }, ModuleConfig::Gain { .. }) => false,
+                        ) => w1 != w2 || (*a1 > 0.0) != (*a2 > 0.0) || b1 != b2,
+                        (
+                            ModuleConfig::Filter { bypass: b1, .. },
+                            ModuleConfig::Filter { bypass: b2, .. },
+                        ) => b1 != b2,
+                        (
+                            ModuleConfig::Adsr { bypass: b1, .. },
+                            ModuleConfig::Adsr { bypass: b2, .. },
+                        ) => b1 != b2,
+                        (
+                            ModuleConfig::Gain { bypass: b1, .. },
+                            ModuleConfig::Gain { bypass: b2, .. },
+                        ) => b1 != b2,
+                        (
+                            ModuleConfig::Lfo {
+                                waveform: w1,
+                                unipolar: u1,
+                                bypass: b1,
+                                ..
+                            },
+                            ModuleConfig::Lfo {
+                                waveform: w2,
+                                unipolar: u2,
+                                bypass: b2,
+                                ..
+                            },
+                        ) => w1 != w2 || u1 != u2 || b1 != b2,
                         _ => true,
                     }
                 })
@@ -195,21 +275,25 @@ impl SynthVoice {
                 self.build(inst);
             } else {
                 for (rt, cfg) in self.modules.iter_mut().zip(&inst.modules) {
+                    rt.config_type = cfg.clone();
                     match (cfg, &rt.params) {
                         (
                             ModuleConfig::Oscillator {
                                 pitch_env_amount,
                                 pitch_env_decay,
+                                bypass,
                                 ..
                             },
                             params,
                         ) => {
+                            rt.bypass_param.set(if *bypass { 0.0 } else { 1.0 });
                             if !params.is_empty() {
                                 params[0].set(*pitch_env_amount);
                                 params[1].set(*pitch_env_decay);
                             }
                         }
-                        (ModuleConfig::Filter { cutoff, resonance }, params) => {
+                        (ModuleConfig::Filter { cutoff, resonance, bypass }, params) => {
+                            rt.bypass_param.set(if *bypass { 0.0 } else { 1.0 });
                             if params.len() >= 2 {
                                 params[0].set(*cutoff);
                                 params[1].set(*resonance);
@@ -221,9 +305,11 @@ impl SynthVoice {
                                 decay,
                                 sustain,
                                 release,
+                                bypass,
                             },
                             params,
                         ) => {
+                            rt.bypass_param.set(if *bypass { 0.0 } else { 1.0 });
                             if params.len() >= 4 {
                                 params[0].set(*attack);
                                 params[1].set(*decay);
@@ -231,9 +317,16 @@ impl SynthVoice {
                                 params[3].set(*release);
                             }
                         }
-                        (ModuleConfig::Gain { level }, params) => {
+                        (ModuleConfig::Gain { level, bypass }, params) => {
+                            rt.bypass_param.set(if *bypass { 0.0 } else { 1.0 });
                             if !params.is_empty() {
                                 params[0].set(*level);
+                            }
+                        }
+                        (ModuleConfig::Lfo { frequency, bypass, .. }, params) => {
+                            rt.bypass_param.set(if *bypass { 0.0 } else { 1.0 });
+                            if !params.is_empty() {
+                                params[0].set(*frequency);
                             }
                         }
                     }

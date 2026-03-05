@@ -363,6 +363,7 @@ fn draw_instrument_view(f: &mut Frame, area: Rect, state: &SharedState, app: &mu
                 waveform,
                 pitch_env_amount,
                 pitch_env_decay,
+                bypass,
                 ..
             } => {
                 params.push((format!("{}Osc Wave", prefix), format!("{:?}", waveform)));
@@ -374,24 +375,44 @@ fn draw_instrument_view(f: &mut Frame, area: Rect, state: &SharedState, app: &mu
                     format!("{}PE Dec", prefix),
                     format!("{:.3} s", pitch_env_decay),
                 ));
+                params.push((format!("{}Bypass", prefix), format!("{}", bypass)));
             }
-            ModuleConfig::Filter { cutoff, resonance } => {
+            ModuleConfig::Filter {
+                cutoff,
+                resonance,
+                bypass,
+            } => {
                 params.push((format!("{}Filt Cut", prefix), format!("{:.0} Hz", cutoff)));
                 params.push((format!("{}Filt Res", prefix), format!("{:.2}", resonance)));
+                params.push((format!("{}Bypass", prefix), format!("{}", bypass)));
             }
             ModuleConfig::Adsr {
                 attack,
                 decay,
                 sustain,
                 release,
+                bypass,
             } => {
                 params.push((format!("{}Env Att", prefix), format!("{:.3} s", attack)));
                 params.push((format!("{}Env Dec", prefix), format!("{:.3} s", decay)));
                 params.push((format!("{}Env Sus", prefix), format!("{:.2}", sustain)));
                 params.push((format!("{}Env Rel", prefix), format!("{:.3} s", release)));
+                params.push((format!("{}Bypass", prefix), format!("{}", bypass)));
             }
-            ModuleConfig::Gain { level } => {
+            ModuleConfig::Gain { level, bypass } => {
                 params.push((format!("{}Gain Lvl", prefix), format!("{:.2}", level)));
+                params.push((format!("{}Bypass", prefix), format!("{}", bypass)));
+            }
+            ModuleConfig::Lfo {
+                waveform,
+                frequency,
+                unipolar,
+                bypass,
+            } => {
+                params.push((format!("{}LFO Wave", prefix), format!("{:?}", waveform)));
+                params.push((format!("{}LFO Freq", prefix), format!("{:.2} Hz", frequency)));
+                params.push((format!("{}LFO Uni", prefix), format!("{}", unipolar)));
+                params.push((format!("{}Bypass", prefix), format!("{}", bypass)));
             }
         }
     }
