@@ -392,10 +392,11 @@ fn count_params(inst: &crate::core::Instrument) -> usize {
     let mut count = 0;
     for module in &inst.modules {
         count += match module {
-            ModuleConfig::Oscillator { .. } => 3,
-            ModuleConfig::Filter { .. } => 2,
-            ModuleConfig::Adsr { .. } => 4,
-            ModuleConfig::Gain { .. } => 1,
+            ModuleConfig::Oscillator { .. } => 4,
+            ModuleConfig::Filter { .. } => 3,
+            ModuleConfig::Adsr { .. } => 5,
+            ModuleConfig::Gain { .. } => 2,
+            ModuleConfig::Lfo { .. } => 4,
         };
     }
     count
@@ -412,6 +413,7 @@ fn change_module_param(app: &mut App, dir: f32) {
                 waveform,
                 pitch_env_amount,
                 pitch_env_decay,
+                bypass,
                 ..
             } => {
                 if current_idx == app.param_idx {
@@ -445,8 +447,17 @@ fn change_module_param(app: &mut App, dir: f32) {
                     return;
                 }
                 current_idx += 1;
+                if current_idx == app.param_idx {
+                    *bypass = !*bypass;
+                    return;
+                }
+                current_idx += 1;
             }
-            ModuleConfig::Filter { cutoff, resonance } => {
+            ModuleConfig::Filter {
+                cutoff,
+                resonance,
+                bypass,
+            } => {
                 if current_idx == app.param_idx {
                     *cutoff = (*cutoff + dir * 100.0).clamp(20.0, 20000.0);
                     return;
@@ -457,12 +468,18 @@ fn change_module_param(app: &mut App, dir: f32) {
                     return;
                 }
                 current_idx += 1;
+                if current_idx == app.param_idx {
+                    *bypass = !*bypass;
+                    return;
+                }
+                current_idx += 1;
             }
             ModuleConfig::Adsr {
                 attack,
                 decay,
                 sustain,
                 release,
+                bypass,
             } => {
                 if current_idx == app.param_idx {
                     *attack = (*attack + dir * 0.01).max(0.001);
@@ -484,10 +501,63 @@ fn change_module_param(app: &mut App, dir: f32) {
                     return;
                 }
                 current_idx += 1;
+                if current_idx == app.param_idx {
+                    *bypass = !*bypass;
+                    return;
+                }
+                current_idx += 1;
             }
-            ModuleConfig::Gain { level } => {
+            ModuleConfig::Gain { level, bypass } => {
                 if current_idx == app.param_idx {
                     *level = (*level + dir * 0.05).clamp(0.0, 1.0);
+                    return;
+                }
+                current_idx += 1;
+                if current_idx == app.param_idx {
+                    *bypass = !*bypass;
+                    return;
+                }
+                current_idx += 1;
+            }
+            ModuleConfig::Lfo {
+                waveform,
+                frequency,
+                unipolar,
+                bypass,
+            } => {
+                if current_idx == app.param_idx {
+                    if dir > 0.0 {
+                        *waveform = match waveform {
+                            WaveformType::Sine => WaveformType::Square,
+                            WaveformType::Square => WaveformType::Saw,
+                            WaveformType::Saw => WaveformType::Triangle,
+                            WaveformType::Triangle => WaveformType::Noise,
+                            WaveformType::Noise => WaveformType::Sine,
+                        };
+                    } else {
+                        *waveform = match waveform {
+                            WaveformType::Sine => WaveformType::Noise,
+                            WaveformType::Square => WaveformType::Sine,
+                            WaveformType::Saw => WaveformType::Square,
+                            WaveformType::Triangle => WaveformType::Saw,
+                            WaveformType::Noise => WaveformType::Triangle,
+                        };
+                    }
+                    return;
+                }
+                current_idx += 1;
+                if current_idx == app.param_idx {
+                    *frequency = (*frequency + dir * 0.1).clamp(0.01, 100.0);
+                    return;
+                }
+                current_idx += 1;
+                if current_idx == app.param_idx {
+                    *unipolar = !*unipolar;
+                    return;
+                }
+                current_idx += 1;
+                if current_idx == app.param_idx {
+                    *bypass = !*bypass;
                     return;
                 }
                 current_idx += 1;

@@ -17,19 +17,34 @@ pub enum ModuleConfig {
         detune: f32,
         pitch_env_amount: f32,
         pitch_env_decay: f32,
+        #[serde(default)]
+        bypass: bool,
     },
     Filter {
         cutoff: f32,
         resonance: f32,
+        #[serde(default)]
+        bypass: bool,
     },
     Adsr {
         attack: f32,
         decay: f32,
         sustain: f32,
         release: f32,
+        #[serde(default)]
+        bypass: bool,
     },
     Gain {
         level: f32,
+        #[serde(default)]
+        bypass: bool,
+    },
+    Lfo {
+        waveform: WaveformType,
+        frequency: f32,
+        unipolar: bool,
+        #[serde(default)]
+        bypass: bool,
     },
 }
 
@@ -50,14 +65,16 @@ impl Default for Instrument {
                     detune: 0.0,
                     pitch_env_amount: 0.0,
                     pitch_env_decay: 0.1,
+                    bypass: false,
                 },
                 ModuleConfig::Adsr {
                     attack: 0.01,
                     decay: 0.1,
                     sustain: 0.8,
                     release: 0.2,
+                    bypass: false,
                 },
-                ModuleConfig::Gain { level: 0.5 },
+                ModuleConfig::Gain { level: 0.5, bypass: false },
             ],
         }
     }

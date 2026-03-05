@@ -6,7 +6,6 @@ use infinitedsp_core::core::frame_processor::FrameProcessor;
 pub struct Channel {
     voice: SynthVoice,
     mix_buffer: Vec<f32>,
-    current_instrument: Instrument,
     pub last_key: u8,
 }
 
@@ -15,27 +14,20 @@ impl Channel {
         Self {
             voice: SynthVoice::new(sample_rate),
             mix_buffer: Vec::with_capacity(1024),
-            current_instrument: Instrument::default(),
             last_key: 0,
         }
     }
 
     pub fn trigger_note(&mut self, freq: f32, instrument: Option<&Instrument>) {
-        if let Some(inst) = instrument {
-            self.current_instrument = inst.clone();
-        }
         self.voice.release();
         self.voice
-            .update_params(freq, Some(&self.current_instrument));
+            .update_params(freq, instrument);
         self.voice.trigger();
     }
 
     pub fn legato_note(&mut self, freq: f32, instrument: Option<&Instrument>) {
-        if let Some(inst) = instrument {
-            self.current_instrument = inst.clone();
-        }
         self.voice
-            .update_params(freq, Some(&self.current_instrument));
+            .update_params(freq, instrument);
     }
 
     pub fn release(&mut self) {
