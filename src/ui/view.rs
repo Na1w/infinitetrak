@@ -23,8 +23,11 @@ pub fn ui(f: &mut Frame, app: &mut App) {
         )
         .split(f.area());
 
-    let state_arc = app.state.clone();
-    let state = state_arc.lock().unwrap();
+    // Minimize lock time by cloning the state and releasing the lock immediately
+    let state = {
+        let state = app.state.lock().unwrap();
+        state.clone()
+    };
 
     // Header
     let status = if state.is_playing {
